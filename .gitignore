@@ -1,0 +1,23 @@
+# PlatformIO
+.pio
+.pioenvs
+.piolibdeps
+.clang_complete
+.gcc-flags.json
+.project
+.mxproject
+
+# VS Code IDE files
+.vscode/
+
+# Build artifacts and temp files
+*.o
+*.obj
+*.elf
+*.bin
+*.hex
+*.map
+
+# OS files
+.DS_Store
+Thumbs.db
