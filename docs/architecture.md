@@ -318,40 +318,37 @@ bool RF_Protocol_ReceivePacket(RadioPacket_t *packet);
 #endif // RF_PROTOCOL_H
 ```
 
-### 3.5 WCH Proprietary RF_PHY API (`rf_phy.h`)
+### 3.5 WCH Proprietary RF Basic Library (`CH572rf.h`)
 
-This is the low-level physical layer interface provided by the WCH SDK for the CH570D transceiver.
+This is the low-level physical layer interface provided by the precompiled WCH RF Basic Library (`libCH57xRF.a`) for proprietary 2.4 GHz communication.
 
 ```c
-#ifndef RF_PHY_H
-#define RF_PHY_H
+#ifndef __CH572_RF_H
+#define __CH572_RF_H
 
 #include <stdint.h>
 
-// Initialize RF PHY stack with a specific device role (TX or RX) and TX power (e.g. +6dBm)
-// txPower: 0x00 to 0x0F (corresponds to -20dBm to +6dBm)
-uint8_t RF_PHY_Init(uint8_t role, uint8_t txPower);
+typedef uint32_t rfRole_States_t;
+typedef void (*pfnRfRoleProcess)(rfRole_States_t status, uint8_t id);
 
-// Set the active transceiver frequency channel
-// channel: 0 to 79 (corresponds to 2400 MHz to 2479 MHz)
-void RF_PHY_SetChannel(uint8_t channel);
+typedef struct {
+    pfnRfRoleProcess rfProcessCB;
+    uint32_t processMask;
+} rfRoleConfig_t;
 
-// Enable the receiver mode to listen for incoming packets
-void RF_PHY_RxEnable(void);
+// Initialize the basic RF role configurations
+void RFRole_BasicInit(rfRoleConfig_t *pCfg);
 
-// Enable transmitter mode to prepare for packet transmission
-void RF_PHY_TxEnable(void);
+// Stop the current RF transaction
+void RFRole_Stop(void);
 
-// Transmit a raw packet buffer over the air
-// pBuf: pointer to the packet payload
-// len: payload length (max 32 bytes for basic payload)
-uint8_t RF_PHY_SendPacket(uint8_t *pBuf, uint8_t len);
+// Start packet transmission in basic role mode
+void RFIP_StartTx(rfipTx_t *pParam);
 
-// Read RSSI (Received Signal Strength Indicator) of the current channel
-// Returns RSSI in dBm
-int8_t RF_PHY_GetRSSI(void);
+// Configure and start packet reception
+void RFIP_SetRx(rfipRx_t *pParam);
 
-#endif // RF_PHY_H
+#endif // __CH572_RF_H
 ```
 
 ---
@@ -423,3 +420,23 @@ CH570D flash memory has 256KB of total space. The last sector of the user-writab
      - Transition to Failsafe state.
      - Call `Motor_EmergencyStop()`.
      - Note: Local accelerator and ROCK switch are disabled during failsafe as a safety precaution.
+
+---
+
+## 6. WCH SDK Implementation Findings & Adjustments
+
+During implementation and low-level debugging with the `framework-wch-noneos-sdk` and the RF physical layer, several vendor-specific constraints and APIs were uncovered that deviate from standard specifications:
+
+### 6.1 Low-Level RF Configuration Registers
+The proprietary 2.4 GHz GFSK hardware requires direct tuning of internal analog biases and digital demodulator windows to achieve stable synchronization:
+* **Analog Front-End Tuning (`R32_MISC_CTRL`)**: The analog signal path and LNA/PA biases are controlled by undocumented bits (24 to 29) of `R32_MISC_CTRL` (Address: `0x40001048`). Writing `(R32_MISC_CTRL & (~(0x3f << 24))) | (0xe << 24)` under a safe access block is necessary for the radio to function. Without this, the range is severely degraded.
+* **Access Address Correlation Window (`PKT_DET_CFG3`)**: Maps to `0x4000C11C` and configures the sync correlation delay. For 2 Mbps GFSK with a 4-byte Access Address, this must be set to **160** (`PKT_DET_CFG3(160)`). An incorrect correlation window results in the hardware failing to register packet sync words.
+* **Demodulation Sensitivity Optimization (`PKT_DET_CFG4`)**: Maps to `0x4000C120`. Written as `0x78` to optimize carrier frequency offset (CFO) tolerance and tracking sensitivity.
+
+### 6.2 GPIO & Interrupt API Truths
+* **Reading Input Pins**: The framework does not define `GPIOA_ReadInputPins()`. Instead, GPIO inputs must be read using `GPIOA_ReadPortPin(GPIO_Pin_X)` which returns the pin's bitmask (e.g. `0` if low, non-zero mask if high).
+* **Interrupt Configuration**: Interrupt edge triggers must be explicitly configured using `GPIOA_ITModeCfg(GPIO_Pin_X, GPIO_ITMode_FallEdge)` rather than standard register writes.
+* **Clearing Interrupt Flags**: Clearing active interrupts requires `GPIOA_ClearITFlagBit(GPIO_Pin_X)` (using a bitwise-OR combination of target pin flags).
+
+### 6.3 Power Management & Sleep Wakeup
+* **Wakeup Delay Constant**: When configuring the wake-on-interrupt deep sleep mode, `PWR_PeriphWakeUpCfg` requires `Fsys_Delay_3584` as the stabilization delay parameter instead of default long delay constants. Using other values leads to unstable boot states or hung clock trees upon wakeup.
