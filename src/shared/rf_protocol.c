@@ -199,7 +199,7 @@ uint8_t RF_Protocol_ScanCleanChannel(void) {
 }
 #endif
 
-void RF_Protocol_SendPacket(RadioPacket_t *packet) {
+void RF_Protocol_SendPacket(const RadioPacket_t *packet) {
     if (packet == NULL) return;
     
     memcpy(s_tx_buf, packet, sizeof(RadioPacket_t));

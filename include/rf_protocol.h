@@ -40,7 +40,7 @@ void RF_Protocol_SetChannel(uint8_t channel);
 uint8_t RF_Protocol_ScanCleanChannel(void);
 
 // Send a raw packet
-void RF_Protocol_SendPacket(RadioPacket_t *packet);
+void RF_Protocol_SendPacket(const RadioPacket_t *packet);
 
 // Check if a packet is received, unpacks it and validates sequence number
 // Uses the locally cached paired ID for verification

@@ -35,7 +35,7 @@ int main(void) {
     
     // Pairing state tracking
     bool pairing_done = false;
-    uint8_t pairing_channels[3] = {15, 45, 75};
+    const uint8_t pairing_channels[3] = {15, 45, 75};
     uint8_t channel_idx = 0;
     
     uint32_t boot_time_ms = g_ms_ticks;

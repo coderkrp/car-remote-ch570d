@@ -94,7 +94,7 @@ static void RunPairingMode(void) {
     uint32_t last_hop_ms = g_ms_ticks;
     uint32_t last_blink_ms = g_ms_ticks;
     bool led_state = false;
-    uint8_t pairing_channels[3] = {15, 45, 75};
+    const uint8_t pairing_channels[3] = {15, 45, 75};
     uint8_t channel_idx = 0;
     
     // Switch to first pairing channel
